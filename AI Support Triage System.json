@@ -1,0 +1,422 @@
+{
+  "name": "AI Support Triage System",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fcd3c23a-be17-48ae-88f6-03c75eac7928",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -400,
+        -16
+      ],
+      "id": "2b427c6b-d7ce-40af-8535-7e9fa8fe6405",
+      "name": "Webhook",
+      "webhookId": "fcd3c23a-be17-48ae-88f6-03c75eac7928"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_GROQ_API_KEY"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama-3.3-70b-versatile\",\n  \"max_tokens\": 500,\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"You are a customer support triage assistant. Analyze the following support ticket and respond ONLY with a valid JSON object (no markdown, no explanation) in this exact format:\\n{\\n  \\\"category\\\": \\\"Billing|Technical|Order Issue|General Inquiry\\\",\\n  \\\"urgency\\\": \\\"Low|Medium|High\\\",\\n  \\\"suggested_reply\\\": \\\"your drafted reply here\\\"\\n}\\n\\nTicket Subject: {{ $('Webhook').item.json.body.subject }}\\nCustomer Message: {{ $('Webhook').item.json.body.message }}\\nCustomer Name: {{ $('Webhook').item.json.body.customerName }}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -96,
+        -96
+      ],
+      "id": "bd6666a9-b5e5-458b-97ee-98beca1392ff",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $('HTTP Request').item.json;\n\n// Check if response has choices\nif (!response.choices || !response.choices[0] || !response.choices[0].message) {\n  throw new Error('No valid response from AI model');\n}\n\nconst raw = response.choices[0].message.content;\n\nif (!raw) {\n  throw new Error('Empty content from AI model');\n}\n\n// Clean up any markdown formatting just in case\nconst cleaned = raw.replace(/```json|```/g, '').trim();\n\nlet parsed;\ntry {\n  parsed = JSON.parse(cleaned);\n} catch(e) {\n  throw new Error('AI did not return valid JSON: ' + cleaned);\n}\n\nreturn {\n  category: parsed.category || 'General Inquiry',\n  urgency: parsed.urgency || 'Low',\n  suggestedReply: parsed.suggested_reply || parsed.suggestedReply || 'Thank you for contacting support. We will get back to you shortly.'\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        176,
+        0
+      ],
+      "id": "0f80be6e-4023-46ec-abc7-659de1984f8e",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appkfOvLtAp86ntiF",
+          "mode": "list",
+          "cachedResultName": "Support Triage",
+          "cachedResultUrl": "https://airtable.com/appkfOvLtAp86ntiF"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblKAK8uo6thR6iLf",
+          "mode": "list",
+          "cachedResultName": "Tickets",
+          "cachedResultUrl": "https://airtable.com/appkfOvLtAp86ntiF/tblKAK8uo6thR6iLf"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Customer Name": "={{ $('Webhook').item.json.body.customerName }}",
+            "Subject": "={{ $('Webhook').item.json.body.subject }}",
+            "Category": "={{ $('Code in JavaScript').item.json.category }}",
+            "Urgency": "={{ $('Code in JavaScript').item.json.urgency }}",
+            "Suggested Reply": "={{ $('Code in JavaScript').item.json.suggestedReply }}",
+            "Status": "New",
+            "Date Received": "={{ $('Webhook').item.json.body.dateReceived }}",
+            "Ticket ID": "={{ 'TKT-' + String($now.toMillis()).slice(-6) }}",
+            "Message": "={{ $('Webhook').item.json.body.message }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Ticket ID",
+              "displayName": "Ticket ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Customer Name",
+              "displayName": "Customer Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Billing",
+                  "value": "Billing"
+                },
+                {
+                  "name": "Technical",
+                  "value": "Technical"
+                },
+                {
+                  "name": "Order Issue",
+                  "value": "Order Issue"
+                },
+                {
+                  "name": "General Inquiry",
+                  "value": "General Inquiry"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Urgency",
+              "displayName": "Urgency",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Low",
+                  "value": "Low"
+                },
+                {
+                  "name": "Medium",
+                  "value": "Medium"
+                },
+                {
+                  "name": "High",
+                  "value": "High"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Suggested Reply",
+              "displayName": "Suggested Reply",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "New",
+                  "value": "New"
+                },
+                {
+                  "name": "Replied",
+                  "value": "Replied"
+                },
+                {
+                  "name": "Closed",
+                  "value": "Closed"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Date Received",
+              "displayName": "Date Received",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        432,
+        -96
+      ],
+      "id": "5eb6ddfb-d40d-42db-9a0c-664326673013",
+      "name": "Create a record",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "DZyK62sP1BBk2JBW",
+          "name": "Airtable OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "620232c7-abef-4c4b-8738-0970750442dc",
+              "leftValue": "={{ $('Code in JavaScript').item.json.urgency }}",
+              "rightValue": "High",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -80,
+        320
+      ],
+      "id": "b1076d0b-1722-4333-aeec-059e411fd58c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "onahchibs@gmail.com",
+        "subject": "= High Urgency Ticket: {{ $('Webhook').item.json.body.subject }}",
+        "message": "=<h2>High Urgency Support Ticket</h2>\n<p><strong>Ticket ID:</strong> {{ $('Create a record').item.json.id }}</p>\n<p><strong>Customer:</strong> {{ $('Webhook').item.json.body.customerName }}</p>\n<p><strong>Email:</strong> {{ $('Webhook').item.json.body.customerEmail }}</p>\n<p><strong>Subject:</strong> {{ $('Webhook').item.json.body.subject }}</p>\n<p><strong>Message:</strong> {{ $('Webhook').item.json.body.message }}</p>\n<p><strong>Category:</strong> {{ $('Code in JavaScript').item.json.category }}</p>\n<p><strong>Urgency:</strong> {{ $('Code in JavaScript').item.json.urgency }}</p>\n<hr>\n<p><strong>Suggested Reply:</strong></p>\n<p>{{ $('Code in JavaScript').item.json.suggestedReply }}</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        176,
+        208
+      ],
+      "id": "b1628677-6a2f-4301-9027-ef221aa4f880",
+      "name": "Send a message",
+      "webhookId": "61767f79-d00c-4521-9c75-595163535d83",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9OBMKzDFqFh9TpFg",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Webhook').item.json.body.customerEmail }}",
+        "subject": "=We received your support request - {{ $('Webhook').item.json.body.subject }}",
+        "message": "=<h2>Thanks for reaching out!</h2> <p>Hi {{ $('Webhook').item.json.body.customerName }},</p> <p>We've received your support request and our team will get back to you within 24 hours.</p> <p><strong>Your ticket details:</strong></p> <p><strong>Subject:</strong> {{ $('Webhook').item.json.body.subject }}</p> <p><strong>Category:</strong> {{ $('Code in JavaScript').item.json.category }}</p> <hr> <p><strong>In the meantime, here's a suggested response to your issue:</strong></p> <p>{{ $('Code in JavaScript').item.json.suggestedReply }}</p> <br> <p>— Support Team</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        176,
+        416
+      ],
+      "id": "b6c9e1ac-1c59-4a68-bd05-e99fffb03f1d",
+      "name": "Send a message1",
+      "webhookId": "90b1502e-dc99-4b3a-b3dd-7aaad02d8ece",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9OBMKzDFqFh9TpFg",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Create a record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a record": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "26a80b11-32ab-41b8-9971-cdfe7861e544",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b328c4cf8dce57dd0fd31234e8201dda0b21d4d1a26c50b7acdab4c52db78e64"
+  },
+  "nodeGroups": [],
+  "id": "b1aHXmxyBVjy37K9",
+  "tags": []
+}
